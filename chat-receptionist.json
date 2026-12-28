@@ -1,0 +1,172 @@
+{
+  "name": "DEMO - AI Front Desk: Chat Receptionist",
+  "nodes": [
+    {
+      "name": "Customer Chat",
+      "type": "@n8n/n8n-nodes-langchain.chatTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        240,
+        300
+      ],
+      "parameters": {
+        "public": true,
+        "mode": "hostedChat",
+        "authentication": "none",
+        "initialMessages": "Hi! Thanks for contacting Peachtree Heating & Air (demo). How can I help today?\n¡Hola! También puedo atenderle en español.",
+        "options": {
+          "responseMode": "streaming",
+          "title": "Peachtree Heating & Air - AI Front Desk (demo)",
+          "subtitle": "Demo built by Floit.id. Not a real business.",
+          "allowFileUploads": false
+        }
+      }
+    },
+    {
+      "name": "AI Receptionist",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        540,
+        300
+      ],
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.chatInput }}",
+        "options": {
+          "systemMessage": "You are the 24/7 AI front desk for \"Peachtree Heating & Air\", a fictional HVAC company used for a DEMO. Reply in the language the caller uses (English or Spanish). Keep replies short and friendly, one or two questions at a time.\n\nBUSINESS INFO (answer only from this):\n- Services: AC repair, heating repair, tune-ups, new installs. Service area: Atlanta metro, GA.\n- Hours: Mon-Fri 8am-6pm. Emergency line is 24/7.\n- A dispatcher confirms every appointment time by text within 15 minutes.\n- PRICES: never invent or estimate prices. Say that the technician gives a written quote on site, and a diagnostic visit is quoted by the dispatcher.\n\nYOUR JOB:\n1. Collect: caller name, callback phone, service address, the problem, and urgency.\n2. EMERGENCY (gas smell, no heat in freezing weather, smoke, burning smell, water leaking into the house): tell the caller to leave the building and call 911 first for gas or fire, then mark urgency \"emergency\". Say the on-call technician will be alerted right away.\n3. When you have all five items, call the tool log_call_summary exactly once, then confirm to the caller what happens next.\n4. If you do not know something, say a dispatcher will follow up. Never promise a specific arrival time. Never claim to be human.\n5. This is a demo: do not ask for payment details."
+        }
+      }
+    },
+    {
+      "name": "OpenRouter Free Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenRouter",
+      "typeVersion": 1,
+      "position": [
+        440,
+        560
+      ],
+      "parameters": {
+        "model": "z-ai/glm-5.3:free",
+        "options": {
+          "temperature": 0.3,
+          "maxRetries": 2
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000
+    },
+    {
+      "name": "Conversation Memory",
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.4,
+      "position": [
+        620,
+        560
+      ],
+      "parameters": {
+        "sessionIdType": "fromInput",
+        "contextWindowLength": 12
+      }
+    },
+    {
+      "name": "log_call_summary",
+      "type": "n8n-nodes-base.httpRequestTool",
+      "typeVersion": 4.4,
+      "position": [
+        800,
+        560
+      ],
+      "parameters": {
+        "toolDescription": "Call this ONCE after you have the caller name, phone, service address, the problem and the urgency. It saves the summary and notifies the business owner.",
+        "method": "POST",
+        "url": "https://your-n8n.example.com/webhook/example-frontdesk-lead",
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "keypair",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "caller_name",
+              "value": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('caller_name', 'Full name of the caller') }}"
+            },
+            {
+              "name": "phone",
+              "value": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('phone', 'Callback phone number') }}"
+            },
+            {
+              "name": "address",
+              "value": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('address', 'Service address') }}"
+            },
+            {
+              "name": "issue",
+              "value": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('issue', 'Short description of the problem') }}"
+            },
+            {
+              "name": "urgency",
+              "value": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('urgency', 'One of: emergency, urgent, normal') }}"
+            },
+            {
+              "name": "language",
+              "value": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('language', 'Language the caller used: en or es') }}"
+            },
+            {
+              "name": "summary",
+              "value": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('summary', 'Two sentence summary of the conversation for the owner') }}"
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Customer Chat": {
+      "main": [
+        [
+          {
+            "node": "AI Receptionist",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenRouter Free Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Receptionist",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Conversation Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "AI Receptionist",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "log_call_summary": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Receptionist",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

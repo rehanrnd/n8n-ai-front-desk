@@ -1,0 +1,186 @@
+{
+  "name": "DEMO - AI Front Desk: Lead Intake",
+  "nodes": [
+    {
+      "name": "Receive Call Summary",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        240,
+        300
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "example-frontdesk-lead",
+        "responseMode": "responseNode",
+        "options": {}
+      }
+    },
+    {
+      "name": "Normalize Lead Fields",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        540,
+        300
+      ],
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "f1",
+              "name": "caller_name",
+              "value": "={{ $json.body?.caller_name ?? $json.caller_name ?? \"Unknown\" }}",
+              "type": "string"
+            },
+            {
+              "id": "f2",
+              "name": "phone",
+              "value": "={{ $json.body?.phone ?? $json.phone ?? \"\" }}",
+              "type": "string"
+            },
+            {
+              "id": "f3",
+              "name": "address",
+              "value": "={{ $json.body?.address ?? $json.address ?? \"\" }}",
+              "type": "string"
+            },
+            {
+              "id": "f4",
+              "name": "issue",
+              "value": "={{ $json.body?.issue ?? $json.issue ?? \"\" }}",
+              "type": "string"
+            },
+            {
+              "id": "f5",
+              "name": "urgency",
+              "value": "={{ $json.body?.urgency ?? $json.urgency ?? \"normal\" }}",
+              "type": "string"
+            },
+            {
+              "id": "f6",
+              "name": "language",
+              "value": "={{ $json.body?.language ?? $json.language ?? \"en\" }}",
+              "type": "string"
+            },
+            {
+              "id": "f7",
+              "name": "summary",
+              "value": "={{ $json.body?.summary ?? $json.summary ?? \"\" }}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "Log Lead To Data Table",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        840,
+        300
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "insert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_DATA_TABLE_ID"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": null,
+          "matchingColumns": [],
+          "schema": []
+        }
+      }
+    },
+    {
+      "name": "Email Summary To Owner",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        1140,
+        300
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "send",
+        "sendTo": "you@example.com",
+        "subject": "=[DEMO Front Desk] {{ $(\"Normalize Lead Fields\").item.json.urgency.toUpperCase() }} - {{ $(\"Normalize Lead Fields\").item.json.issue }}",
+        "emailType": "text",
+        "message": "=New call summary (demo)\n\nName: {{ $(\"Normalize Lead Fields\").item.json.caller_name }}\nPhone: {{ $(\"Normalize Lead Fields\").item.json.phone }}\nAddress: {{ $(\"Normalize Lead Fields\").item.json.address }}\nIssue: {{ $(\"Normalize Lead Fields\").item.json.issue }}\nUrgency: {{ $(\"Normalize Lead Fields\").item.json.urgency }}\nLanguage: {{ $(\"Normalize Lead Fields\").item.json.language }}\n\nSummary: {{ $(\"Normalize Lead Fields\").item.json.summary }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "name": "Reply Lead Saved",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        1440,
+        300
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { \"status\": \"saved\", \"caller\": $(\"Normalize Lead Fields\").item.json.caller_name } }}"
+      }
+    }
+  ],
+  "connections": {
+    "Receive Call Summary": {
+      "main": [
+        [
+          {
+            "node": "Normalize Lead Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize Lead Fields": {
+      "main": [
+        [
+          {
+            "node": "Log Lead To Data Table",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log Lead To Data Table": {
+      "main": [
+        [
+          {
+            "node": "Email Summary To Owner",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Email Summary To Owner": {
+      "main": [
+        [
+          {
+            "node": "Reply Lead Saved",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}
